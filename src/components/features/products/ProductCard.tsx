@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Product } from '@/types'
-import { formatPrice } from '@/lib/utils'
+import { formatPrice, getImageUrl } from '@/lib/utils'
 
 interface ProductCardProps {
   product: Product
@@ -13,7 +13,7 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Imagen */}
         <div className="relative overflow-hidden bg-gray-100 h-48">
           <img
-            src={product.mainImage}
+            src={getImageUrl(product.mainImage) || 'https://via.placeholder.com/200x200?text=No+Image'}
             alt={product.name}
             className="w-full h-full object-cover group-hover:scale-105 transition"
             onError={(e) => {

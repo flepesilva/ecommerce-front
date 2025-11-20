@@ -23,11 +23,11 @@ export const userService = {
     await api.post('/auth/change-password', request)
   },
 
-  uploadAvatar: async (file: File): Promise<User> => {
+  uploadAvatar: async (userId: string, file: File): Promise<User> => {
     const formData = new FormData()
     formData.append('file', file)
 
-    const { data } = await api.patch<User>('/users/me/avatar', formData, {
+    const { data } = await api.patch<User>(`/users/${userId}/avatar`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },

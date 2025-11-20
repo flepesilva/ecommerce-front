@@ -8,9 +8,11 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { userService } from '@/services/users'
 import { orderService } from '@/services/orders'
-import { Order } from '@/types'
-import { formatPrice, formatDate } from '@/lib/utils'
-import { useQuery } from '@tanstack/react-query'
+import { addressService } from '@/services/addresses'
+import { Order, Address } from '@/types'
+import { formatPrice, formatDate, getImageUrl } from '@/lib/utils'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { AddressForm, AddressFormData } from '@/components/features/checkout/AddressForm'
 
 const profileSchema = z.object({
   firstName: z.string().min(1, 'El nombre es requerido'),
@@ -36,11 +38,14 @@ type PasswordFormData = z.infer<typeof passwordSchema>
 function ProfilePageContent() {
   const navigate = useNavigate()
   const toast = useToast()
+  const queryClient = useQueryClient()
   const { user, getProfile } = useAuth()
-  const [tab, setTab] = useState<'profile' | 'password' | 'orders'>('profile')
+  const [tab, setTab] = useState<'profile' | 'password' | 'orders' | 'addresses'>('profile')
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false)
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
+  const [showAddressForm, setShowAddressForm] = useState(false)
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Datos de perfil
@@ -76,6 +81,61 @@ function ProfilePageContent() {
   // Manejar ambas estructuras: array directo o objeto paginado
   const orders = Array.isArray(ordersData) ? ordersData : ordersData?.data || []
 
+  // Direcciones
+  const { data: addresses = [], isLoading: isLoadingAddresses } = useQuery({
+    queryKey: ['addresses'],
+    queryFn: () => addressService.getAddresses(),
+  })
+
+  // Mutations para direcciones
+  const createAddressMutation = useMutation({
+    mutationFn: addressService.createAddress,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] })
+      toast.success('Dirección creada correctamente')
+      setShowAddressForm(false)
+    },
+    onError: () => {
+      toast.error('Error al crear la dirección')
+    },
+  })
+
+  const updateAddressMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: AddressFormData }) =>
+      addressService.updateAddress(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] })
+      toast.success('Dirección actualizada correctamente')
+      setEditingAddress(null)
+      setShowAddressForm(false)
+    },
+    onError: () => {
+      toast.error('Error al actualizar la dirección')
+    },
+  })
+
+  const deleteAddressMutation = useMutation({
+    mutationFn: addressService.deleteAddress,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] })
+      toast.success('Dirección eliminada correctamente')
+    },
+    onError: () => {
+      toast.error('Error al eliminar la dirección')
+    },
+  })
+
+  const setDefaultAddressMutation = useMutation({
+    mutationFn: addressService.setDefaultAddress,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['addresses'] })
+      toast.success('Dirección predeterminada actualizada')
+    },
+    onError: () => {
+      toast.error('Error al establecer la dirección predeterminada')
+    },
+  })
+
   const handleProfileSubmit = async (data: ProfileFormData) => {
     try {
       setIsUpdatingProfile(true)
@@ -104,11 +164,11 @@ function ProfilePageContent() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!file || !user) return
 
     try {
       setIsUploadingAvatar(true)
-      await userService.uploadAvatar(file)
+      await userService.uploadAvatar(user.id, file)
       await getProfile()
       toast.success('Avatar actualizado correctamente')
     } catch {
@@ -116,6 +176,35 @@ function ProfilePageContent() {
     } finally {
       setIsUploadingAvatar(false)
     }
+  }
+
+  // Handlers para direcciones
+  const handleAddressSubmit = async (data: AddressFormData) => {
+    if (editingAddress) {
+      await updateAddressMutation.mutateAsync({ id: editingAddress.id, data })
+    } else {
+      await createAddressMutation.mutateAsync(data)
+    }
+  }
+
+  const handleEditAddress = (address: Address) => {
+    setEditingAddress(address)
+    setShowAddressForm(true)
+  }
+
+  const handleDeleteAddress = async (id: string) => {
+    if (window.confirm('¿Estás seguro de que deseas eliminar esta dirección?')) {
+      await deleteAddressMutation.mutateAsync(id)
+    }
+  }
+
+  const handleSetDefaultAddress = async (id: string) => {
+    await setDefaultAddressMutation.mutateAsync(id)
+  }
+
+  const handleCancelAddressForm = () => {
+    setShowAddressForm(false)
+    setEditingAddress(null)
   }
 
   if (!user) {
@@ -150,6 +239,16 @@ function ProfilePageContent() {
             Cambiar Contraseña
           </button>
           <button
+            onClick={() => setTab('addresses')}
+            className={`px-4 py-2 font-medium border-b-2 transition ${
+              tab === 'addresses'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Mis Direcciones
+          </button>
+          <button
             onClick={() => setTab('orders')}
             className={`px-4 py-2 font-medium border-b-2 transition ${
               tab === 'orders'
@@ -169,7 +268,7 @@ function ProfilePageContent() {
               <div className="lg:col-span-1">
                 <div className="bg-white rounded-lg border border-gray-200 p-6 text-center">
                   <img
-                    src={user.avatarUrl || 'https://via.placeholder.com/150'}
+                    src={getImageUrl(user.avatarUrl) || 'https://via.placeholder.com/150'}
                     alt="Avatar"
                     className="w-32 h-32 rounded-full mx-auto mb-4 object-cover"
                   />
@@ -406,6 +505,131 @@ function ProfilePageContent() {
                   <p className="text-gray-600">No tienes órdenes aún</p>
                 </div>
               )}
+            </div>
+          )}
+
+          {tab === 'addresses' && (
+            <div>
+              {/* Botón para agregar nueva dirección */}
+              {!showAddressForm && (
+                <div className="mb-6">
+                  <button
+                    onClick={() => setShowAddressForm(true)}
+                    className="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition"
+                  >
+                    + Agregar Nueva Dirección
+                  </button>
+                </div>
+              )}
+
+              {/* Formulario de dirección */}
+              {showAddressForm && (
+                <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
+                  <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-xl font-bold">
+                      {editingAddress ? 'Editar Dirección' : 'Nueva Dirección'}
+                    </h2>
+                    <button
+                      onClick={handleCancelAddressForm}
+                      className="text-gray-600 hover:text-gray-900"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <AddressForm
+                    address={editingAddress || undefined}
+                    onSubmit={handleAddressSubmit}
+                    isLoading={createAddressMutation.isPending || updateAddressMutation.isPending}
+                  />
+                </div>
+              )}
+
+              {/* Lista de direcciones */}
+              <div className="space-y-4">
+                {isLoadingAddresses ? (
+                  <div className="bg-white rounded-lg border border-gray-200 p-6 text-center">
+                    <p>Cargando direcciones...</p>
+                  </div>
+                ) : addresses.length > 0 ? (
+                  addresses.map((address) => (
+                    <div
+                      key={address.id}
+                      className="bg-white rounded-lg border border-gray-200 p-6"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h3 className="font-semibold text-lg">
+                              {address.addressType === 'HOME' ? 'Casa' : 'Trabajo'}
+                            </h3>
+                            {address.isDefault && (
+                              <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded">
+                                Predeterminada
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-gray-700">{address.streetAddress}</p>
+                          {address.apartmentNumber && (
+                            <p className="text-gray-600 text-sm">
+                              Apto/Suite: {address.apartmentNumber}
+                            </p>
+                          )}
+                          <p className="text-gray-700">
+                            {address.city}, {address.state && `${address.state}, `}
+                            {address.country}
+                          </p>
+                          {address.postalCode && (
+                            <p className="text-gray-600">CP: {address.postalCode}</p>
+                          )}
+                          {address.phone && (
+                            <p className="text-gray-600">Tel: {address.phone}</p>
+                          )}
+                          {address.instructions && (
+                            <p className="text-gray-500 text-sm mt-2">
+                              <span className="font-medium">Instrucciones:</span>{' '}
+                              {address.instructions}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-2 ml-4">
+                          {!address.isDefault && (
+                            <button
+                              onClick={() => handleSetDefaultAddress(address.id)}
+                              disabled={setDefaultAddressMutation.isPending}
+                              className="px-3 py-1 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition disabled:bg-gray-50"
+                            >
+                              Marcar como predeterminada
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleEditAddress(address)}
+                            className="px-3 py-1 text-sm bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            onClick={() => handleDeleteAddress(address.id)}
+                            disabled={deleteAddressMutation.isPending}
+                            className="px-3 py-1 text-sm bg-red-100 text-red-700 rounded hover:bg-red-200 transition disabled:bg-red-50"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="bg-white rounded-lg border border-gray-200 p-6 text-center">
+                    <p className="text-gray-600">No tienes direcciones guardadas</p>
+                    <button
+                      onClick={() => setShowAddressForm(true)}
+                      className="mt-4 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition"
+                    >
+                      Agregar Primera Dirección
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

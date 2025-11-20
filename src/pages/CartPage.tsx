@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCartStore } from '@/stores/cart.store'
 import { useToast } from '@/hooks/useToast'
-import { formatPrice } from '@/lib/utils'
+import { formatPrice, getImageUrl } from '@/lib/utils'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 
 function CartPageContent() {
@@ -89,7 +89,7 @@ function CartPageContent() {
                 >
                   {/* Imagen */}
                   <img
-                    src={item.product?.mainImage}
+                    src={getImageUrl(item.product?.mainImage) || 'https://via.placeholder.com/96x96?text=No+Image'}
                     alt={item.product?.name}
                     className="w-24 h-24 object-cover rounded-lg"
                     onError={(e) => {

@@ -4,7 +4,8 @@ export interface User {
   firstName: string
   lastName: string
   email: string
-  role: 'admin' | 'user'
+  // El backend retorna role en mayúsculas (ADMIN, USER)
+  role: 'admin' | 'user' | 'ADMIN' | 'USER'
   avatarUrl: string | null
   isActive: boolean
   isOAuthUser: boolean
@@ -84,6 +85,7 @@ export interface OrderItem {
   productId: string
   quantity: number
   price: number
+  product?: Product  // El backend puede incluir el producto completo
   createdAt: string
   updatedAt: string
 }
@@ -94,8 +96,8 @@ export interface Order {
   orderNumber: string
   buyOrder: string
   totalAmount: number
-  status: 'PENDING' | 'COMPLETED' | 'CANCELLED'
-  paymentStatus: 'PENDING' | 'AUTHORIZED' | 'REJECTED'
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED'
+  paymentStatus: 'PENDING' | 'PROCESSING' | 'AUTHORIZED' | 'REJECTED'
   paymentProvider: string
   paymentData?: Record<string, unknown>
   token?: string
@@ -129,6 +131,24 @@ export interface PaginatedResponse<T> {
   take: number
 }
 
+// Search Types
+export interface SearchProductsResponse {
+  data: Array<{
+    id: string
+    name: string
+    slug: string
+    price: number
+    mainImage: string
+    stock: number
+  }>
+  meta: {
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+  }
+}
+
 // Auth Types
 export interface LoginRequest {
   email: string
@@ -145,4 +165,94 @@ export interface RegisterRequest {
 
 export interface RefreshTokenResponse {
   accessToken: string
+}
+
+// Admin Types
+export interface CreateProductRequest {
+  name: string
+  description: string
+  sku: string
+  price: number
+  stock: number
+  mainImage?: File
+  images?: File[]
+  active: boolean
+  categoryIds: string[]
+}
+
+export interface UpdateProductRequest {
+  name?: string
+  description?: string
+  sku?: string
+  price?: number
+  stock?: number
+  mainImage?: string
+  images?: string[]
+  active?: boolean
+  categoryIds?: string[]
+}
+
+export interface CreateCategoryRequest {
+  name: string
+  description: string
+  active: boolean
+}
+
+export interface UpdateCategoryRequest {
+  name?: string
+  description?: string
+  active?: boolean
+}
+
+export interface AdminUser extends User {
+  ordersCount?: number
+  totalSpent?: number
+  lastLogin?: string
+}
+
+export interface PaginatedUsers {
+  data: AdminUser[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+export interface UpdateUserRequest {
+  firstName?: string
+  lastName?: string
+  email?: string
+  role?: 'admin' | 'user'
+  isActive?: boolean
+}
+
+export interface DashboardStats {
+  totalSales: number
+  totalProducts: number
+  totalUsers: number
+  pendingOrders: number
+  recentOrders: Order[]
+  lowStockProducts: Product[]
+  topProducts?: Array<{
+    product: Product
+    totalSold: number
+  }>
+}
+
+export interface AdminOrdersQueryParams {
+  search?: string
+  status?: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED'
+  paymentStatus?: 'PENDING' | 'PROCESSING' | 'AUTHORIZED' | 'REJECTED'
+  startDate?: string
+  endDate?: string
+  page?: number
+  limit?: number
+}
+
+export interface PaginatedOrders {
+  data: Order[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
 }

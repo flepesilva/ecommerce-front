@@ -13,6 +13,15 @@ import { CheckoutPage } from '@/pages/CheckoutPage'
 import { PaymentConfirmationPage } from '@/pages/PaymentConfirmationPage'
 import { OrderDetailPage } from '@/pages/OrderDetailPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { SearchPage } from '@/pages/SearchPage'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { AdminLayout } from '@/components/layout/AdminLayout'
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage'
+import { AdminProductsPage } from '@/pages/admin/AdminProductsPage'
+import { AdminProductFormPage } from '@/pages/admin/AdminProductFormPage'
+import { AdminCategoriesPage } from '@/pages/admin/AdminCategoriesPage'
+import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
+import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage'
 
 function HomePage() {
   return (
@@ -45,8 +54,9 @@ function AppContent() {
           await getProfile()
         }
       } catch (error) {
-        // Error al cargar perfil, usuario no autenticado
+        // Error al cargar perfil, limpiar estado de autenticación
         console.error('Error initializing auth:', error)
+        useAuthStore.setState({ user: null, isAuthenticated: false })
       } finally {
         setIsInitializing(false)
       }
@@ -71,6 +81,7 @@ function AppContent() {
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/search" element={<SearchPage />} />
       <Route path="/products" element={<ProductsPage />} />
       <Route path="/products/:id" element={<ProductDetailPage />} />
       <Route path="/cart" element={<CartPage />} />
@@ -78,6 +89,24 @@ function AppContent() {
       <Route path="/orders/confirm-payment" element={<PaymentConfirmationPage />} />
       <Route path="/orders/:id" element={<OrderDetailPage />} />
       <Route path="/profile" element={<ProfilePage />} />
+
+      {/* Admin routes */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<AdminDashboardPage />} />
+        <Route path="products" element={<AdminProductsPage />} />
+        <Route path="products/new" element={<AdminProductFormPage />} />
+        <Route path="products/:id/edit" element={<AdminProductFormPage />} />
+        <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="users" element={<AdminUsersPage />} />
+        <Route path="orders" element={<AdminOrdersPage />} />
+      </Route>
     </Routes>
   )
 }

@@ -15,7 +15,8 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     return <Navigate to="/login" replace />
   }
 
-  if (requiredRole && user.role !== requiredRole && user.role !== 'admin') {
+  // El backend retorna role en mayúsculas, hacemos comparación case-insensitive
+  if (requiredRole && user.role.toLowerCase() !== requiredRole && user.role.toLowerCase() !== 'admin') {
     return <Navigate to="/" replace />
   }
 

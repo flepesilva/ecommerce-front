@@ -28,7 +28,11 @@ export const useAuthStore = create<AuthStore>()(
       login: async (credentials: LoginRequest) => {
         try {
           set({ isLoading: true, error: null })
-          const user = await authService.login(credentials)
+          await authService.login(credentials)
+          // IMPORTANTE: El backend solo retorna {id, message} en /auth/login
+          // Necesitamos llamar a /auth/profile para obtener el objeto User completo con el campo 'role'
+          // Esto es necesario para verificar si el usuario es admin en el Navbar
+          const user = await authService.getProfile()
           set({ user, isAuthenticated: true, isLoading: false })
         } catch (error: any) {
           const errorMessage = error.response?.data?.message || 'Error al iniciar sesión'
@@ -43,7 +47,9 @@ export const useAuthStore = create<AuthStore>()(
       register: async (userData: RegisterRequest) => {
         try {
           set({ isLoading: true, error: null })
-          const user = await authService.register(userData)
+          await authService.register(userData)
+          // Al igual que en login, obtenemos el perfil completo después del registro
+          const user = await authService.getProfile()
           set({ user, isAuthenticated: true, isLoading: false })
         } catch (error: any) {
           const errorMessage = error.response?.data?.message || 'Error al registrarse'
@@ -58,7 +64,12 @@ export const useAuthStore = create<AuthStore>()(
       logout: async () => {
         try {
           set({ isLoading: true })
-          await authService.logout()
+          // Intentar hacer logout en el backend, pero no es crítico si falla
+          // (puede fallar si las cookies ya expiraron)
+          await authService.logout().catch(() => {
+            // Ignorar errores de logout - de todas formas limpiamos el estado local
+            console.log('⚠️ Logout en backend falló (probablemente cookies expiradas), limpiando estado local')
+          })
           set({ user: null, isAuthenticated: false, isLoading: false })
         } catch (error) {
           set({ isLoading: false })

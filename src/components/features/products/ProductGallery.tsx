@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getImageUrl } from '@/lib/utils'
 
 interface ProductGalleryProps {
   images: string[]
@@ -8,14 +9,14 @@ interface ProductGalleryProps {
 
 export function ProductGallery({ images, mainImage, productName }: ProductGalleryProps) {
   const [selectedImage, setSelectedImage] = useState(mainImage)
-  const allImages = [mainImage, ...images.filter((img) => img !== mainImage)]
+  const allImages = [mainImage, ...(images || []).filter((img) => img !== mainImage)]
 
   return (
     <div className="flex flex-col gap-4">
       {/* Imagen Principal */}
       <div className="bg-gray-100 rounded-lg overflow-hidden h-96">
         <img
-          src={selectedImage}
+          src={getImageUrl(selectedImage) || 'https://via.placeholder.com/400x400?text=No+Image'}
           alt={productName}
           className="w-full h-full object-contain"
           onError={(e) => {
@@ -38,7 +39,7 @@ export function ProductGallery({ images, mainImage, productName }: ProductGaller
               }`}
             >
               <img
-                src={image}
+                src={getImageUrl(image) || 'https://via.placeholder.com/80x80?text=No+Image'}
                 alt={`${productName} ${index + 1}`}
                 className="w-full h-full object-cover"
                 onError={(e) => {
